@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  research-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"   # Loopback only — never expose externally without API key
+    environment:
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - REDDIT_CLIENT_ID=${REDDIT_CLIENT_ID:-}
+      - REDDIT_CLIENT_SECRET=${REDDIT_CLIENT_SECRET:-}
+      - REDDIT_USER_AGENT=${REDDIT_USER_AGENT:-DeepResearchAgent/1.0}
+      - LLM_BASE_URL=${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      - LLM_MODEL=${LLM_MODEL:-mistral:7b}
+      - LLM_API_KEY=${LLM_API_KEY:-ollama}
+      - AGENT_HOST=0.0.0.0        # Inside container — external binding is the port mapping above
+      - AGENT_PORT=8000
+      - AGENT_API_KEY=${AGENT_API_KEY:-}
+      - AGENT_PROFILE=${AGENT_PROFILE:-standard}
+      - ENABLE_BROWSER=${ENABLE_BROWSER:-false}
+      - RESPECT_ROBOTS_TXT=true
+    volumes:
+      - ./cache:/app/cache        # SQLite result cache
+    mem_limit: 512m               # Pi 4 safe limit (no browser)
+    cpus: "1.5"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Optional: Playwright service for JS-heavy sites
+  # Only enable on machines with 2GB+ free RAM (NOT Pi Zero/3)
+  # research-agent-browser:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile.browser
+  #   environment:
+  #     - ENABLE_BROWSER=true
+  #     - AGENT_PROFILE=large
+  #   mem_limit: 2g
+  #   ports:
+  #     - "127.0.0.1:8001:8000"
